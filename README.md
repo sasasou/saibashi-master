@@ -14,7 +14,8 @@
 - `load_airfoil_dat.m` : 翼型 `.dat` ファイルの自動判別ローダー（Selig / Lednicer / 2列テキスト対応）
 - `interpolate_wing_section.m` : 翼根・翼端の翼型とコード長からの線形補間関数
 - `compute_saibashi_intersection.m` : 傾き楕円主桁 × 円リアスパーの共通外接線および相貫曲線の厳密計算関数
-- `export_saibashi_pdf.m` : 1:1 実寸展開型紙 PDF（単体・区間一括・詰め込み印刷対応）および寸法 CSV の出力関数
+- `export_saibashi_pdf.m` : 1:1 実寸展開型紙 PDF（A4/A3自動最適2D配置）および寸法 CSV の出力関数
+- `export_saibashi_dxf.m` : 1:1 実寸 2D DXF（Trotec Ruby 対応、AutoCAD R12 互換・単一レイヤー `0`・切断線=赤 / 用紙枠=黄 / 文字・その他=デフォルト・点線なし・1245×710 mm 切断限界チェック付）の出力関数
 - `plot_saibashi_3d.m` : 翼型を重ねた XZ 断面視および 3D アセンブリのプレビュー関数
 - `test_saibashi_geometry.m` : 翼型読込・線形補間・共通外接線・相貫残差・PDF出力の自動検証テスト
 - `scr_samples/` : CADリブ図面サンプル（`combined.scr`）

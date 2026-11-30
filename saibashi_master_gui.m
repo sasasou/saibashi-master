@@ -222,23 +222,23 @@ function app = saibashi_master_gui()
     % =========================================================
     % 左タブ2: 詳細・PDF出力設定
     % =========================================================
-    tab_detail = uitab(ui.left_tabs, 'Title', '詳細・PDF出力設定', 'BackgroundColor', [1, 1, 1]);
+    tab_detail = uitab(ui.left_tabs, 'Title', '詳細・PDF/DXF出力', 'BackgroundColor', [1, 1, 1]);
     g_detail = uigridlayout(tab_detail, [3, 1], 'Scrollable', 'on');
     g_detail.Padding    = [8, 8, 8, 8];
     g_detail.RowSpacing = 10;
-    g_detail.RowHeight  = {180, 152, 102};
+    g_detail.RowHeight  = {268, 152, 102};
 
-    % --- A. 1:1 実寸PDF出力設定 ---
-    p_pdf = uipanel(g_detail, 'Title', '1:1 実寸PDF出力設定（向き・配置を自動最適化）', ...
+    % --- A. 1:1 実寸PDF / 2D DXF 出力設定 ---
+    p_pdf = uipanel(g_detail, 'Title', '1:1 実寸PDF / 2D DXF 出力設定（Trotec Ruby対応）', ...
                     'FontWeight', 'bold', 'BackgroundColor', [0.99, 0.99, 1.00]);
-    g_pdf = uigridlayout(p_pdf, [5, 3]);
+    g_pdf = uigridlayout(p_pdf, [8, 3]);
     g_pdf.ColumnWidth   = {140, '1x', 68};
-    g_pdf.RowHeight     = {26, 26, 24, 24, 26};
+    g_pdf.RowHeight     = {26, 26, 24, 24, 26, 26, 24, 26};
     g_pdf.Padding       = [8, 6, 8, 6];
     g_pdf.RowSpacing    = 5;
     g_pdf.ColumnSpacing = 6;
 
-    uilabel(g_pdf, 'Text', '用紙 / 分割方式:');
+    uilabel(g_pdf, 'Text', 'PDF用紙 / 分割方式:');
     g_pl = uigridlayout(g_pdf, [1, 2]);
     g_pl.Layout.Column = [2, 3]; g_pl.Padding = [0,0,0,0]; g_pl.ColumnSpacing = 6;
     ui.paper_size  = uidropdown(g_pl, ...
@@ -256,8 +256,26 @@ function app = saibashi_master_gui()
     ui.overlap_mm   = uieditfield(g_ob, 'numeric', 'Value', 10.0, 'Limits', [0, 30], 'ValueDisplayFormat', '%.1f');
     ui.band_tail_mm = uieditfield(g_ob, 'numeric', 'Value', 15.0, 'Limits', [5, 40], 'ValueDisplayFormat', '%.1f');
 
-    ui.chk_pack = uicheckbox(g_pdf, 'Text', '1ページに複数本詰めて高密度印刷', 'Value', true);
+    ui.chk_pack = uicheckbox(g_pdf, 'Text', 'PDF: 1ページに複数本詰めて高密度印刷', 'Value', true);
     ui.chk_pack.Layout.Column = [1, 3];
+
+    lbl_dxf_note = uilabel(g_pdf, 'Text', 'DXF仕様: 切断=赤 / 用紙枠=黄 / 文字=標準 (単一レイヤー・点線なし)', ...
+                           'FontSize', 9.2, 'FontColor', [0.22, 0.38, 0.58]);
+    lbl_dxf_note.Layout.Column = [1, 3];
+
+    uilabel(g_pdf, 'Text', 'DXF用紙サイズ:');
+    ui.dxf_sheet_mode = uidropdown(g_pdf, ...
+        'Items',     {'自動フィット (全本に最小枠)', 'Trotec最大 (1245×710 mm)', 'A3 横 (420×297 mm)', 'A4 横 (297×210 mm)', 'カスタム (横×縦を指定)'}, ...
+        'ItemsData', {'auto', 'trotec_max', 'a3', 'a4', 'custom'}, ...
+        'Value',     'auto', ...
+        'ValueChangedFcn', @(~,~) update_control_enable_state());
+    ui.dxf_sheet_mode.Layout.Column = [2, 3];
+
+    uilabel(g_pdf, 'Text', 'DXF用紙 横×縦 [mm]:');
+    g_dxf_wh = uigridlayout(g_pdf, [1, 2]);
+    g_dxf_wh.Layout.Column = [2, 3]; g_dxf_wh.Padding = [0,0,0,0]; g_dxf_wh.ColumnSpacing = 6;
+    ui.dxf_sheet_w = uieditfield(g_dxf_wh, 'numeric', 'Value', 1245.0, 'Limits', [20, 5000], 'ValueDisplayFormat', '%.1f');
+    ui.dxf_sheet_h = uieditfield(g_dxf_wh, 'numeric', 'Value', 710.0,  'Limits', [20, 5000], 'ValueDisplayFormat', '%.1f');
 
     ui.chk_csv = uicheckbox(g_pdf, 'Text', '切り出し寸法一覧 CSV も同時出力', 'Value', true);
     ui.chk_csv.Layout.Column = [1, 3];
@@ -324,14 +342,20 @@ function app = saibashi_master_gui()
         'BackgroundColor', [0.16, 0.45, 0.78], 'FontColor', [1, 1, 1], ...
         'ButtonPushedFcn', @(~,~) run_calculation());
 
-    ui.btn_pdf = uibutton(g_btn, 'Text', '1:1 実寸PDF 一括出力', ...
+    ui.btn_pdf = uibutton(g_btn, 'Text', '1:1 PDF / DXF 一括出力', ...
         'FontWeight', 'bold', 'FontSize', 12, ...
         'BackgroundColor', [0.13, 0.58, 0.36], 'FontColor', [1, 1, 1], ...
         'ButtonPushedFcn', @(~,~) run_export_pdf());
 
+    ui.output_format = uidropdown(g_btn, ...
+        'Items',     {'出力形式: PDF & DXF 両方', '出力形式: PDF のみ', '出力形式: 2D DXF のみ'}, ...
+        'ItemsData', {'both', 'pdf', 'dxf'}, ...
+        'Value',     'both', ...
+        'FontWeight','bold', ...
+        'ValueChangedFcn', @(~,~) update_control_enable_state());
+
     ui.btn_open_dir = uibutton(g_btn, 'Text', '出力フォルダを開く', ...
         'ButtonPushedFcn', @(~,~) open_output_folder());
-    ui.btn_open_dir.Layout.Column = [1, 2];
 
     ui.btn_save_cfg = uibutton(g_btn, 'Text', '設定を保存 (JSON)', ...
         'ButtonPushedFcn', @(~,~) save_settings_json());
@@ -501,6 +525,28 @@ function app = saibashi_master_gui()
         ui.rear_z_align.Enable      = en_dat;
         ui.rear_z_offset.Enable     = en_dat;
         ui.rear_plank_t.Enable      = en_dat;
+
+        fmt    = ui.output_format.Value;
+        en_pdf = strcmp(fmt, 'both') || strcmp(fmt, 'pdf');
+        en_dxf = strcmp(fmt, 'both') || strcmp(fmt, 'dxf');
+
+        ui.paper_size.Enable     = bool2onoff(en_pdf);
+        ui.layout_mode.Enable    = bool2onoff(en_pdf);
+        ui.band_tail_mm.Enable   = bool2onoff(en_pdf);
+        ui.chk_pack.Enable       = bool2onoff(en_pdf);
+
+        ui.dxf_sheet_mode.Enable = bool2onoff(en_dxf);
+        en_dxf_custom = en_dxf && strcmp(ui.dxf_sheet_mode.Value, 'custom');
+        ui.dxf_sheet_w.Enable    = bool2onoff(en_dxf_custom);
+        ui.dxf_sheet_h.Enable    = bool2onoff(en_dxf_custom);
+
+        if strcmp(fmt, 'pdf')
+            ui.btn_pdf.Text = '1:1 実寸PDF 一括出力';
+        elseif strcmp(fmt, 'dxf')
+            ui.btn_pdf.Text = '2D DXF 一括出力';
+        else
+            ui.btn_pdf.Text = '1:1 PDF / DXF 一括出力';
+        end
     end
 
     function browse_scr_file()
@@ -815,35 +861,127 @@ function app = saibashi_master_gui()
         try
             p = state.params;
             out_dir = fullfile(p.output_root_dir, regexprep(p.section_name, '[^a-zA-Z0-9_\-]', '_'));
-            pdf_opts = struct();
-            pdf_opts.section_name      = p.section_name;
-            pdf_opts.paper_size        = p.paper_size;
-            pdf_opts.layout_mode       = p.layout_mode;
-            pdf_opts.pack_on_sheet     = p.pack_on_sheet;
-            pdf_opts.overlap_mm        = p.overlap_mm;
-            pdf_opts.splice_overlap_mm = p.band_tail_mm;
-            pdf_opts.band_tail_mm      = 35.0;
-            pdf_opts.export_csv        = p.export_csv;
+            if ~exist(out_dir, 'dir')
+                mkdir(out_dir);
+            end
 
-            report = export_saibashi_pdf(state.items, out_dir, pdf_opts);
+            do_pdf = strcmp(p.output_format, 'both') || strcmp(p.output_format, 'pdf');
+            do_dxf = strcmp(p.output_format, 'both') || strcmp(p.output_format, 'dxf');
+
+            report = struct();
+            report.pdf_files    = {};
+            report.pdf_files_a4 = {};
+            report.pdf_files_a3 = {};
+            report.csv_file     = '';
+            report.dxf_report   = [];
+            report.dxf_canceled = false;
+
+            lines        = {};
+            has_dxf_warn = false;
+
+            % --- 1. PDF 出力（選択時のみ） ---
+            if do_pdf
+                pdf_opts = struct();
+                pdf_opts.section_name      = p.section_name;
+                pdf_opts.paper_size        = p.paper_size;
+                pdf_opts.layout_mode       = p.layout_mode;
+                pdf_opts.pack_on_sheet     = p.pack_on_sheet;
+                pdf_opts.overlap_mm        = p.overlap_mm;
+                pdf_opts.splice_overlap_mm = p.band_tail_mm;
+                pdf_opts.band_tail_mm      = 35.0;
+                pdf_opts.export_csv        = p.export_csv;
+
+                pdf_rep = export_saibashi_pdf(state.items, out_dir, pdf_opts);
+                report.pdf_files    = pdf_rep.pdf_files;
+                report.pdf_files_a4 = pdf_rep.pdf_files_a4;
+                report.pdf_files_a3 = pdf_rep.pdf_files_a3;
+                report.csv_file     = pdf_rep.csv_file;
+                report.summary      = pdf_rep.summary;
+
+                if strcmpi(p.paper_size, 'both')
+                    lines{end+1} = sprintf('1:1 実寸PDF出力完了: A4 (%d 枚) + A3 (%d 枚) -> %s', ...
+                                           numel(report.pdf_files_a4), numel(report.pdf_files_a3), out_dir);
+                else
+                    lines{end+1} = sprintf('1:1 実寸PDF出力完了: %s (%d 枚) -> %s', ...
+                                           upper(p.paper_size), numel(report.pdf_files), out_dir);
+                end
+            elseif p.export_csv && ~isempty(ui.tbl_summary.Data)
+                % DXFのみモード時も CSV 出力が ON なら寸法一覧 CSV を書き出す
+                csv_name = regexprep(char(p.section_name), '[^a-zA-Z0-9_\-]', '_');
+                if isempty(csv_name), csv_name = 'saibashi'; end
+                report.csv_file = fullfile(out_dir, sprintf('%s_cutting_list.csv', csv_name));
+                writetable(ui.tbl_summary.Data, report.csv_file);
+            end
+
+            % --- 2. 2D DXF 出力（選択時のみ・1245×710 mm 切断限界チェック付き） ---
+            if do_dxf
+                dxf_dir  = fullfile(out_dir, 'DXF');
+                dxf_opts = struct( ...
+                    'section_name', p.section_name, ...
+                    'overlap_mm',   p.overlap_mm, ...
+                    'sheet_mode',   p.dxf_sheet_mode, ...
+                    'sheet_w_mm',   p.dxf_sheet_w, ...
+                    'sheet_h_mm',   p.dxf_sheet_h, ...
+                    'dry_run',      true);
+                dxf_chk = export_saibashi_dxf(state.items, dxf_dir, dxf_opts);
+
+                do_write_dxf = true;
+                if dxf_chk.exceeds_laser_limit
+                    has_dxf_warn = true;
+                    confirm_msg = sprintf([ ...
+                        'DXFの印刷用紙サイズがレーザーカッターの切断範囲限界（横 1245 mm × 縦 710 mm）を超えています。\n\n' ...
+                        '・出力用紙サイズ: 横 %.1f mm × 縦 %.1f mm\n' ...
+                        '・超過内容: %s\n\n' ...
+                        'このまま DXF データを出力しますか？'], ...
+                        dxf_chk.overall_max_size_mm(1), dxf_chk.overall_max_size_mm(2), dxf_chk.laser_limit_msg);
+                    if strcmp(fig.Visible, 'on')
+                        ans_btn = uiconfirm(fig, confirm_msg, 'レーザーカッター切断範囲の警告・確認', ...
+                            'Options',       {'そのままDXF出力', 'DXF出力をキャンセル'}, ...
+                            'DefaultOption', 2, ...
+                            'CancelOption',  2, ...
+                            'Icon',          'warning');
+                        if ~strcmp(ans_btn, 'そのままDXF出力')
+                            do_write_dxf        = false;
+                            report.dxf_canceled = true;
+                            report.dxf_report   = dxf_chk;
+                            lines{end+1} = sprintf( ...
+                                '[DXF出力キャンセル] 印刷用紙 (横 %.1f × 縦 %.1f mm) がレーザーカッター切断限界 (1245 × 710 mm) を超過: %s', ...
+                                dxf_chk.overall_max_size_mm(1), dxf_chk.overall_max_size_mm(2), dxf_chk.laser_limit_msg);
+                        end
+                    end
+                end
+
+                if do_write_dxf
+                    dxf_opts.dry_run  = false;
+                    report.dxf_report = export_saibashi_dxf(state.items, dxf_dir, dxf_opts);
+                    if report.dxf_report.exceeds_laser_limit
+                        lines{end+1} = sprintf( ...
+                            '[警告付きDXF出力完了] %d ファイル (用紙 %.1f×%.1f mm > 1245×710 mm) -> %s', ...
+                            numel(report.dxf_report.dxf_files), ...
+                            report.dxf_report.overall_max_size_mm(1), report.dxf_report.overall_max_size_mm(2), ...
+                            report.dxf_report.output_dir);
+                    else
+                        lines{end+1} = sprintf( ...
+                            '2D DXF出力完了（Trotec Ruby対応 / 用紙 %.1f×%.1f mm）: %d ファイル -> %s', ...
+                            report.dxf_report.sheet_size_mm(1), report.dxf_report.sheet_size_mm(2), ...
+                            numel(report.dxf_report.dxf_files), report.dxf_report.output_dir);
+                    end
+                end
+            end
+
             state.last_out_dir = out_dir;
 
-            if strcmpi(p.paper_size, 'both')
-                lines = {sprintf('1:1 実寸PDF出力完了: A4 (%d 枚) + A3 (%d 枚) -> %s', ...
-                                 numel(report.pdf_files_a4), numel(report.pdf_files_a3), out_dir)};
-            else
-                lines = {sprintf('1:1 実寸PDF出力完了: %s (%d 枚) -> %s', ...
-                                 upper(p.paper_size), numel(report.pdf_files), out_dir)};
-            end
             if ~isempty(report.csv_file)
                 lines{end+1} = sprintf('寸法一覧CSV: %s', report.csv_file);
             end
-            lines{end+1} = '※ 印刷時は必ず「実際のサイズ (100% / 拡大縮小なし)」を選択してください。';
-            set_status(lines, false);
+            if do_pdf
+                lines{end+1} = '※ PDF印刷時は必ず「実際のサイズ (100% / 拡大縮小なし)」を選択してください。';
+            end
+            set_status(lines, has_dxf_warn);
         catch ME
-            set_status({['[PDF出力エラー] ', ME.message]}, true);
+            set_status({['[出力エラー] ', ME.message]}, true);
             if strcmp(fig.Visible, 'on')
-                uialert(fig, ME.message, 'PDF出力エラー', 'Icon', 'error');
+                uialert(fig, ME.message, '出力エラー', 'Icon', 'error');
             end
         end
     end
@@ -937,6 +1075,12 @@ function app = saibashi_master_gui()
         p.overlap_mm        = ui.overlap_mm.Value;
         p.band_tail_mm      = ui.band_tail_mm.Value;
         p.pack_on_sheet     = ui.chk_pack.Value;
+        p.output_format     = ui.output_format.Value;
+        p.export_pdf        = strcmp(p.output_format, 'both') || strcmp(p.output_format, 'pdf');
+        p.export_dxf        = strcmp(p.output_format, 'both') || strcmp(p.output_format, 'dxf');
+        p.dxf_sheet_mode    = ui.dxf_sheet_mode.Value;
+        p.dxf_sheet_w       = ui.dxf_sheet_w.Value;
+        p.dxf_sheet_h       = ui.dxf_sheet_h.Value;
         p.export_csv        = ui.chk_csv.Value;
         p.output_root_dir   = strtrim(ui.output_dir.Value);
     end
@@ -993,6 +1137,15 @@ function app = saibashi_master_gui()
         if isfield(p, 'overlap_mm'),       ui.overlap_mm.Value     = p.overlap_mm; end
         if isfield(p, 'band_tail_mm'),     ui.band_tail_mm.Value   = p.band_tail_mm; end
         if isfield(p, 'pack_on_sheet'),    ui.chk_pack.Value       = logical(p.pack_on_sheet); end
+        if isfield(p, 'output_format')
+            ui.output_format.Value = p.output_format;
+        elseif isfield(p, 'export_dxf')
+            if logical(p.export_dxf), ui.output_format.Value = 'both';
+            else,                     ui.output_format.Value = 'pdf'; end
+        end
+        if isfield(p, 'dxf_sheet_mode'),   ui.dxf_sheet_mode.Value = p.dxf_sheet_mode; end
+        if isfield(p, 'dxf_sheet_w'),      ui.dxf_sheet_w.Value    = p.dxf_sheet_w; end
+        if isfield(p, 'dxf_sheet_h'),      ui.dxf_sheet_h.Value    = p.dxf_sheet_h; end
         if isfield(p, 'export_csv'),       ui.chk_csv.Value        = logical(p.export_csv); end
         if isfield(p, 'output_root_dir'),  ui.output_dir.Value     = p.output_root_dir; end
     end

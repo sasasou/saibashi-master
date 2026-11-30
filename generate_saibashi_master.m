@@ -72,6 +72,7 @@ pdf_opts.pack_on_sheet     = true;        % true: 1ページに複数本/複数�
 pdf_opts.overlap_mm        = 10.0;        % 円周方向巻き付けのりしろ幅 [mm]
 pdf_opts.splice_overlap_mm = 15.0;        % 長手方向つなぎ合わせ分割時の継ぎ代 [mm]
 pdf_opts.export_csv        = true;        % 寸法一覧CSVを同時出力
+pdf_opts.export_dxf        = true;        % 2D DXF（外形線のみ・点線なし）を同時出力
 
 output_dir = fullfile(base_dir, 'output', section_name);
 
@@ -141,8 +142,14 @@ for i = 1:numel(span_y_list)
     end
 end
 
-%% ===== 4. 1:1 実寸PDFマスター＆寸法一覧CSVの一括出力 =====
+%% ===== 4. 1:1 実寸PDFマスター＆2D DXF＆寸法一覧CSVの一括出力 =====
 report = export_saibashi_pdf(items, output_dir, pdf_opts);
+if pdf_opts.export_dxf
+    dxf_report = export_saibashi_dxf(items, fullfile(output_dir, 'DXF'), ...
+        struct('section_name', section_name, 'overlap_mm', pdf_opts.overlap_mm));
+else
+    dxf_report = [];
+end
 
 fprintf('\n=====================================================\n');
 fprintf('  %s 菜箸切断マスター 一括生成結果 (%d 本)\n', section_name, numel(items));
@@ -152,6 +159,12 @@ disp(report.summary);
 fprintf('出力PDF (%d ファイル):\n', numel(report.pdf_files));
 for k = 1:numel(report.pdf_files)
     fprintf('  - %s\n', report.pdf_files{k});
+end
+if ~isempty(dxf_report)
+    fprintf('出力2D DXF (%d ファイル・外形線のみ):\n', numel(dxf_report.dxf_files));
+    for k = 1:numel(dxf_report.dxf_files)
+        fprintf('  - %s\n', dxf_report.dxf_files{k});
+    end
 end
 if ~isempty(report.csv_file)
     fprintf('寸法一覧CSV:\n  - %s\n', report.csv_file);
