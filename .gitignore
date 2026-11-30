@@ -1,0 +1,13 @@
+# Generated PDFs, CSVs, and test outputs
+output/
+output_test/
+
+# MATLAB backup and temporary files
+*.asv
+*.m~
+*.mex*
+
+# OS junk files
+.DS_Store
+Thumbs.db
+desktop.ini
